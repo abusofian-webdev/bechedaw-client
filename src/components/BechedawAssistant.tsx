@@ -9,6 +9,51 @@ interface Message {
   content: string;
 }
 
+function buildOfflineReply(query: string): string {
+  const q = query.toLowerCase();
+
+  let localListings: any[] = [];
+  try {
+    localListings = JSON.parse(
+      localStorage.getItem("bechedaw_my_listings") || "[]"
+    );
+  } catch {
+    localListings = [];
+  }
+
+  const matched = localListings.filter((item) => {
+    const title = String(item?.title || "").toLowerCase();
+    const desc = String(item?.description || "").toLowerCase();
+    return title.includes(q) || desc.includes(q);
+  });
+
+  if (matched.length > 0) {
+    const summary = matched
+      .slice(0, 3)
+      .map(
+        (item) =>
+          `• ${item.title} — ৳${Number(item.price || 0).toLocaleString()} (${item.condition || "used"})`
+      )
+      .join("\n");
+    return `Found these in your local listings (offline preview):\n${summary}`;
+  }
+
+  if (q.includes("hi") || q.includes("hello") || q.includes("hey")) {
+    return "Hi! 👋 Backend is offline right now, so I'm running in preview mode. Ask me about buying, selling, pricing, or admin approval.";
+  }
+  if (q.includes("sell") || q.includes("listing") || q.includes("post")) {
+    return "To sell on Bechedaw.com, register as a Seller, get approved by Admin, and publish items from /dashboard/seller.";
+  }
+  if (q.includes("buy") || q.includes("order") || q.includes("price")) {
+    return "Browse listings, open a product page, and login as a Buyer to continue with purchase and order tracking.";
+  }
+  if (q.includes("admin")) {
+    return "Admins can log in at /login and moderate seller applications and pending listings from /dashboard/admin.";
+  }
+
+  return "Server is currently unreachable, so live AI search is paused. Start the backend on port 5000 for real-time listing answers.";
+}
+
 export default function BechedawAssistant() {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -46,17 +91,18 @@ export default function BechedawAssistant() {
         ...prev,
         {
           role: "assistant",
-          content: data.reply || "Sorry, I couldn't generate a response.",
+          content:
+            data?.reply ||
+            data?.message ||
+            "Sorry, I couldn't generate a response.",
         },
       ]);
-    } catch (err: any) {
+    } catch {
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content:
-            err?.message ||
-            "AI Assistant is temporarily unavailable. Please try again shortly.",
+          content: buildOfflineReply(text),
         },
       ]);
     } finally {
@@ -81,6 +127,7 @@ export default function BechedawAssistant() {
               </div>
             </div>
             <button
+              type="button"
               onClick={() => setOpen(false)}
               aria-label="Close chat"
               className="p-1 rounded-lg hover:bg-teal-700 transition"
@@ -143,6 +190,7 @@ export default function BechedawAssistant() {
       )}
 
       <button
+        type="button"
         onClick={() => setOpen((prev) => !prev)}
         className="ml-auto flex items-center gap-2 bg-teal-800 hover:bg-teal-900 text-white px-4 py-3 rounded-full shadow-lg transition font-medium text-sm"
       >
@@ -154,7 +202,7 @@ export default function BechedawAssistant() {
         ) : (
           <>
             <MessageSquare className="w-4 h-4 text-amber-400" />
-            <span>Ask AI</span>
+            <span>Chat Box</span>
           </>
         )}
       </button>
