@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bechedaw.com — Client (Frontend)
 
-## Getting Started
+Frontend web application for **Bechedaw.com**, a role-based buy-and-sell marketplace built with **Next.js (App Router)**, **TypeScript**, and **Tailwind CSS**, featuring a soft cream UI (`#FAF6F0` / `#FFFDF9`), role-based dashboards, ImgBB image uploads, Stripe checkout integration, and admin moderation with `localStorage` fallback support.
 
-First, run the development server:
+## Key Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Authentication & Role Redirects:** Email/password login via `authClient` with automatic routing to `/dashboard/admin`, `/dashboard/seller`, or `/dashboard/user`, plus a local fallback for admin testing and redirect query (`?redirect=`) support.
+- **Browse & Filtering:** Search listings, filter by condition and category (supporting ID, slug, and name matching), and merge locally created listings (`bechedaw_my_listings`) with API results.
+- **Buyer Flow:** Inspect product details, handle purchase redirect guards back to the listing, and track orders.
+- **Seller Dashboard:** Create and delete listings, validate categories, preview images uploaded through ImgBB, and track pending/approved/rejected statuses.
+- **Admin Dashboard (`/dashboard/admin`):** Review and approve/reject seller applications and moderate pending listings, with persisted local decisions so rejected/approved rows stay removed across reloads and a reset option for re-testing.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Tech Stack
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Framework:** Next.js (App Router)
+- **Language:** TypeScript
+- **Styling:** Tailwind CSS
+- **Icons & Notifications:** Lucide React, React Hot Toast
+- **Auth & API:** Better Auth client (`authClient`), custom `apiFetch` helper with Bearer token and error handling
+- **Media & Payments:** ImgBB (client-side upload), Stripe
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Admin Credentials (Submission / Testing)
 
-## Learn More
+- **Email:** `admin@gmail.com`
+- **Password:** `Admin@12345`
+- **Dashboard Route:** `/dashboard/admin`
 
-To learn more about Next.js, take a look at the following resources:
+## Environment Variables
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Create a `.env.local` file in the project root:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```env
+NEXT_PUBLIC_API_URL=http://localhost:5000/api
