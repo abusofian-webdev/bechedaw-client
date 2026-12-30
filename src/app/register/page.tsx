@@ -1,379 +1,324 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import toast from "react-hot-toast";
-import {
-  ShoppingBag,
-  Eye,
-  EyeOff,
-  Upload,
-  Loader2,
-  X,
-  FileCheck2,
-} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { uploadToImgBB } from "@/lib/uploadImage";
 
-function RegisterFormContent() {
+const DEMO_ACCOUNTS = [
+  {
+    role: "Admin",
+    email: "admin@bechedaw.com",
+    pass: "Admin123",
+  },
+  {
+    role: "Approved Seller",
+    email: "seller@bechedaw.com",
+    pass: "Seller123",
+  },
+  {
+    role: "Pending Seller",
+    email: "pending@bechedaw.com",
+    pass: "Seller123",
+  },
+  {
+    role: "Buyer",
+    email: "buyer@bechedaw.com",
+    pass: "Buyer123",
+  },
+  {
+    role: "Banned User",
+    email: "banned@bechedaw.com",
+    pass: "Buyer123",
+  },
+];
+
+export default function RegisterPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("redirect");
 
-  const [roleType, setRoleType] = useState<"buyer" | "seller">("buyer");
-  const [showPassword, setShowPassword] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [image, setImage] = useState("");
+  const [role, setRole] = useState<"buyer" | "seller">("buyer");
+
   const [loading, setLoading] = useState(false);
-
-  const [uploadingAvatar, setUploadingAvatar] = useState(false);
-  const [uploadingNid, setUploadingNid] = useState(false);
-
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    password: "",
-    image: "",
-    businessName: "",
-    businessDescription: "",
-    nidUrl: "",
-  });
-
-  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploadingAvatar(true);
-    try {
-      const url = await uploadToImgBB(file);
-      setForm((prev) => ({ ...prev, image: url }));
-      toast.success("Profile image uploaded!");
-    } catch (err: any) {
-      toast.error(err?.message || "Profile upload failed");
-    } finally {
-      setUploadingAvatar(false);
-      e.target.value = "";
-    }
-  };
-
-  const handleNidChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploadingNid(true);
-    try {
-      const url = await uploadToImgBB(file);
-      setForm((prev) => ({ ...prev, nidUrl: url }));
-      toast.success("NID / document uploaded!");
-    } catch (err: any) {
-      toast.error(err?.message || "Document upload failed");
-    } finally {
-      setUploadingNid(false);
-      e.target.value = "";
-    }
-  };
+  const [demoLoading, setDemoLoading] = useState<string | null>(null);
+  const [error, setError] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (uploadingAvatar || uploadingNid) {
-      toast.error("Please wait for the image upload to finish.");
+    setError("");
+
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters.");
       return;
     }
 
     setLoading(true);
     try {
-      const endpoint =
-        roleType === "seller" ? "/auth/register-seller" : "/auth/register";
-
-      const payload =
-        roleType === "seller"
-          ? {
-              name: form.name,
-              email: form.email,
-              password: form.password,
-              image: form.image || undefined,
-              businessName: form.businessName,
-              businessDescription: form.businessDescription,
-              nidUrl: form.nidUrl || undefined,
-              role: "seller",
-            }
-          : {
-              name: form.name,
-              email: form.email,
-              password: form.password,
-              image: form.image || undefined,
-              role: "user",
-            };
-
-      const res = await apiFetch(endpoint, {
+      const data = await apiFetch("/auth/register", {
         method: "POST",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          image: image.trim() || undefined,
+          role,
+        }),
       });
 
-      const user = res?.user || {
-        name: form.name,
-        email: form.email,
-        image: form.image,
-        role: roleType === "seller" ? "seller" : "user",
-      };
+      if (data?.token) {
+        localStorage.setItem("token", data.token);
+      }
+      if (data?.user) {
+        localStorage.setItem("user", JSON.stringify(data.user));
+      }
 
-      if (res?.token) localStorage.setItem("bechedaw_token", res.token);
-      localStorage.setItem("bechedaw_user", JSON.stringify(user));
-
-      toast.success(
-        roleType === "seller"
-          ? "Seller account created! Pending admin approval."
-          : "Account created successfully!"
-      );
-
-      router.push(
-        redirectTo ||
-          (roleType === "seller" ? "/dashboard/seller" : "/dashboard/user")
-      );
+      if (role === "seller") {
+        router.push("/dashboard/seller");
+      } else {
+        router.push("/");
+      }
     } catch (err: any) {
-      toast.error(err?.message || "Registration failed");
+      setError(err?.message || "Registration failed. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
+  const handleDemoLogin = async (demoEmail: string, demoPass: string) => {
+    setError("");
+    setDemoLoading(demoEmail);
+
+    try {
+      const data = await apiFetch("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: demoEmail, password: demoPass }),
+      });
+
+      if (data?.token) {
+        localStorage.setItem("token", data.token);
+      }
+      if (data?.user) {
+        localStorage.setItem("user", JSON.stringify(data.user));
+      }
+
+      const userRole = String(data?.user?.role || "").toLowerCase();
+      if (userRole === "admin") {
+        router.push("/dashboard/admin");
+      } else if (userRole === "seller") {
+        router.push("/dashboard/seller");
+      } else {
+        router.push("/");
+      }
+    } catch {
+      // সার্ভার ডেমো অ্যাকাউন্ট না থাকলে ফর্মে অটো-ফিল করে দেবে
+      setEmail(demoEmail);
+      setPassword(demoPass);
+      setError(
+        `Demo credentials filled (${demoEmail}). Click "Log in" or use your live backend.`
+      );
+    } finally {
+      setDemoLoading(null);
+    }
+  };
+
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-[#FAF6F0]">
-      <div className="w-full max-w-md bg-[#FFFDF9] border border-[#E6DFD3] rounded-2xl p-8 shadow-sm space-y-6">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 font-bold text-[#132A30]">
-            <span className="w-8 h-8 rounded-lg bg-[#133840] text-amber-400 flex items-center justify-center">
-              <ShoppingBag className="w-4 h-4" />
-            </span>
-            <span>Bechedaw.com</span>
-          </div>
-          <h1 className="text-2xl font-bold text-[#132A30]">
-            Create your account
-          </h1>
-          <p className="text-xs text-[#52656B]">
-            Buy as a user instantly, or register as a seller (pending admin
-            approval).
+    <main className="min-h-[calc(100vh-80px)] bg-[#f4f7f7] py-10 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+        {/* Left Column: Register Form */}
+        <section className="lg:col-span-6">
+          <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-teal-800 mb-2">
+            Welcome to the community
           </p>
-        </div>
+          <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
+            Make yourself at home.
+          </h1>
+          <p className="text-sm text-slate-500 mt-2 mb-7">
+            Join the community giving good things a second life.
+          </p>
 
-        {/* Toggle Buttons */}
-        <div className="grid grid-cols-2 bg-[#F1ECE2] p-1 rounded-xl gap-1">
-          <button
-            type="button"
-            onClick={() => setRoleType("buyer")}
-            className={`py-2 text-xs font-semibold rounded-lg transition ${
-              roleType === "buyer"
-                ? "bg-[#133840] text-white shadow-xs"
-                : "text-[#52656B] hover:text-[#132A30]"
-            }`}
-          >
-            I want to Buy
-          </button>
-          <button
-            type="button"
-            onClick={() => setRoleType("seller")}
-            className={`py-2 text-xs font-semibold rounded-lg transition ${
-              roleType === "seller"
-                ? "bg-[#133840] text-white shadow-xs"
-                : "text-[#52656B] hover:text-[#132A30]"
-            }`}
-          >
-            I want to Sell
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          <input
-            required
-            placeholder="Full name"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            className="w-full px-3.5 py-2.5 text-sm text-[#132A30] bg-white border border-[#E6DFD3] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#133840]"
-          />
-
-          <input
-            required
-            type="email"
-            placeholder="Email address"
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-            className="w-full px-3.5 py-2.5 text-sm text-[#132A30] bg-white border border-[#E6DFD3] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#133840]"
-          />
-
-          <div className="relative">
-            <input
-              required
-              type={showPassword ? "text" : "password"}
-              placeholder="Password"
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              className="w-full px-3.5 py-2.5 pr-10 text-sm text-[#132A30] bg-white border border-[#E6DFD3] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#133840]"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B7D82]"
-            >
-              {showPassword ? (
-                <EyeOff className="w-4 h-4" />
-              ) : (
-                <Eye className="w-4 h-4" />
-              )}
-            </button>
-          </div>
-
-          {/* Profile Image Upload (Gallery -> ImgBB) */}
-          <div className="bg-[#FAF6F0] border border-dashed border-[#D6CCBA] rounded-xl p-3 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-xs font-medium text-[#132A30] cursor-pointer">
-                {uploadingAvatar ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-[#133840]" />
-                ) : (
-                  <Upload className="w-4 h-4 text-[#133840]" />
-                )}
-                <span>
-                  {uploadingAvatar
-                    ? "Uploading to ImgBB..."
-                    : "Choose profile photo (optional)"}
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleAvatarChange}
-                  disabled={uploadingAvatar}
-                  className="hidden"
-                />
-              </label>
-
-              {form.image && (
-                <button
-                  type="button"
-                  onClick={() => setForm((prev) => ({ ...prev, image: "" }))}
-                  className="text-xs text-red-600 hover:underline inline-flex items-center gap-0.5"
-                >
-                  <X className="w-3.5 h-3.5" /> Remove
-                </button>
-              )}
-            </div>
-
-            {form.image && (
-              <div className="flex items-center gap-2.5 pt-1">
-                <img
-                  src={form.image}
-                  alt="Profile preview"
-                  className="w-10 h-10 rounded-full object-cover border border-[#E6DFD3]"
-                />
-                <span className="text-[11px] text-[#2B8A82] font-medium truncate">
-                  Uploaded to ImgBB
-                </span>
-              </div>
-            )}
-          </div>
-
-          {roleType === "seller" && (
-            <div className="space-y-3 pt-2 border-t border-[#E6DFD3]">
-              <input
-                required
-                placeholder="Business name"
-                value={form.businessName}
-                onChange={(e) =>
-                  setForm({ ...form, businessName: e.target.value })
-                }
-                className="w-full px-3.5 py-2.5 text-sm text-[#132A30] bg-white border border-[#E6DFD3] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#133840]"
-              />
-              <textarea
-                required
-                rows={3}
-                placeholder="Business description"
-                value={form.businessDescription}
-                onChange={(e) =>
-                  setForm({ ...form, businessDescription: e.target.value })
-                }
-                className="w-full px-3.5 py-2.5 text-sm text-[#132A30] bg-white border border-[#E6DFD3] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#133840]"
-              />
-
-              {/* NID / Document Upload (Gallery -> ImgBB) */}
-              <div className="bg-[#FAF6F0] border border-dashed border-[#D6CCBA] rounded-xl p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="flex items-center gap-2 text-xs font-medium text-[#132A30] cursor-pointer">
-                    {uploadingNid ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-[#133840]" />
-                    ) : (
-                      <FileCheck2 className="w-4 h-4 text-[#133840]" />
-                    )}
-                    <span>
-                      {uploadingNid
-                        ? "Uploading NID..."
-                        : "Upload NID / document photo (optional)"}
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleNidChange}
-                      disabled={uploadingNid}
-                      className="hidden"
-                    />
-                  </label>
-
-                  {form.nidUrl && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setForm((prev) => ({ ...prev, nidUrl: "" }))
-                      }
-                      className="text-xs text-red-600 hover:underline inline-flex items-center gap-0.5"
-                    >
-                      <X className="w-3.5 h-3.5" /> Remove
-                    </button>
-                  )}
-                </div>
-
-                {form.nidUrl && (
-                  <p className="text-[11px] text-[#2B8A82] font-medium truncate">
-                    Document uploaded to ImgBB
-                  </p>
-                )}
-              </div>
+          {error && (
+            <div className="mb-4 rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700">
+              {error}
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={loading || uploadingAvatar || uploadingNid}
-            className="w-full flex items-center justify-center gap-2 bg-[#2B8A82] hover:bg-[#23716A] disabled:opacity-60 text-white text-sm font-semibold py-2.5 rounded-lg transition"
-          >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-            {roleType === "seller" ? "Register as Seller" : "Register as Buyer"}
-          </button>
-        </form>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-800 mb-1.5">
+                Full name
+              </label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Your name"
+                className="w-full rounded-xl bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700"
+              />
+            </div>
 
-        <p className="text-center text-xs text-[#52656B]">
-          Already have an account?{" "}
-          <Link
-            href={
-              redirectTo
-                ? `/login?redirect=${encodeURIComponent(redirectTo)}`
-                : "/login"
-            }
-            className="font-semibold text-[#133840] hover:underline"
-          >
-            Login
-          </Link>
-        </p>
+            <div>
+              <label className="block text-xs font-semibold text-slate-800 mb-1.5">
+                Email address
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full rounded-xl bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-800 mb-1.5">
+                Password
+              </label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 6 characters"
+                className="w-full rounded-xl bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-800 mb-1.5">
+                Profile Image URL{" "}
+                <span className="font-normal text-slate-400">(optional)</span>
+              </label>
+              <input
+                type="url"
+                value={image}
+                onChange={(e) => setImage(e.target.value)}
+                placeholder="https://"
+                className="w-full rounded-xl bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700"
+              />
+            </div>
+
+            <div className="pt-1">
+              <p className="text-xs font-semibold text-slate-800 mb-2">
+                I want to
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <label
+                  className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 cursor-pointer text-sm transition ${
+                    role === "buyer"
+                      ? "bg-white border-teal-700 text-slate-900 ring-1 ring-teal-700"
+                      : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="role"
+                    value="buyer"
+                    checked={role === "buyer"}
+                    onChange={() => setRole("buyer")}
+                    className="accent-teal-700"
+                  />
+                  <span>Buy</span>
+                </label>
+
+                <label
+                  className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 cursor-pointer text-sm transition ${
+                    role === "seller"
+                      ? "bg-white border-teal-700 text-slate-900 ring-1 ring-teal-700"
+                      : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="role"
+                    value="seller"
+                    checked={role === "seller"}
+                    onChange={() => setRole("seller")}
+                    className="accent-teal-700"
+                  />
+                  <span>Sell</span>
+                </label>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full mt-2 rounded-full bg-teal-800 hover:bg-teal-900 disabled:opacity-60 text-white text-sm font-medium py-3 flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Creating account...</span>
+                </>
+              ) : (
+                <>
+                  <span>Create account</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <p className="text-xs text-slate-500 mt-5">
+            Already a member?{" "}
+            <Link
+              href="/login"
+              className="font-semibold text-teal-800 hover:underline"
+            >
+              Log in
+            </Link>
+          </p>
+        </section>
+
+        {/* Right Column: Demo Account Panel */}
+        <aside className="lg:col-span-6">
+          <div className="rounded-3xl bg-[#eaf1f1] border border-slate-200/80 p-6 sm:p-8">
+            <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-teal-800 mb-2">
+              Explore the demo
+            </p>
+            <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
+              Try a demo account
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1.5 mb-5">
+              Everything here is simulated and saved only in your browser.
+              Choose an account to see how it works.
+            </p>
+
+            <div className="space-y-2.5">
+              {DEMO_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.email}
+                  type="button"
+                  disabled={demoLoading === acc.email}
+                  onClick={() => handleDemoLogin(acc.email, acc.pass)}
+                  className="w-full text-left rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/90 px-4 py-3 flex items-center justify-between transition group cursor-pointer"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {acc.role}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {acc.email} / {acc.pass}
+                    </p>
+                  </div>
+                  {demoLoading === acc.email ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-teal-700" />
+                  ) : (
+                    <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-teal-800 group-hover:translate-x-0.5 transition" />
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        </aside>
       </div>
-    </div>
-  );
-}
-
-export default function RegisterPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-[60vh] flex items-center justify-center text-sm text-[#52656B]">
-          Loading registration form...
-        </div>
-      }
-    >
-      <RegisterFormContent />
-    </Suspense>
+    </main>
   );
 }
