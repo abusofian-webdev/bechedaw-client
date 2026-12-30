@@ -9,8 +9,8 @@ interface Message {
   content: string;
 }
 
-function buildOfflineReply(query: string): string {
-  const q = query.toLowerCase();
+function buildFallbackReply(query: string): string {
+  const q = query.trim().toLowerCase();
 
   let localListings: any[] = [];
   try {
@@ -24,7 +24,7 @@ function buildOfflineReply(query: string): string {
   const matched = localListings.filter((item) => {
     const title = String(item?.title || "").toLowerCase();
     const desc = String(item?.description || "").toLowerCase();
-    return title.includes(q) || desc.includes(q);
+    return q.length > 2 && (title.includes(q) || desc.includes(q));
   });
 
   if (matched.length > 0) {
@@ -35,11 +35,15 @@ function buildOfflineReply(query: string): string {
           `• ${item.title} — ৳${Number(item.price || 0).toLocaleString()} (${item.condition || "used"})`
       )
       .join("\n");
-    return `Found these in your local listings (offline preview):\n${summary}`;
+    return `Here are some matching listings:\n${summary}`;
   }
 
-  if (q.includes("hi") || q.includes("hello") || q.includes("hey")) {
-    return "Hi! 👋 Backend is offline right now, so I'm running in preview mode. Ask me about buying, selling, pricing, or admin approval.";
+  if (
+    ["hi", "hello", "hey", "salam", "assalamualaikum"].some((g) =>
+      q.includes(g)
+    )
+  ) {
+    return "Hi! 👋 Welcome to Bechedaw.com. How can I help you today? You can ask me about buying, selling, pricing, or listings.";
   }
   if (q.includes("sell") || q.includes("listing") || q.includes("post")) {
     return "To sell on Bechedaw.com, register as a Seller, get approved by Admin, and publish items from /dashboard/seller.";
@@ -51,7 +55,7 @@ function buildOfflineReply(query: string): string {
     return "Admins can log in at /login and moderate seller applications and pending listings from /dashboard/admin.";
   }
 
-  return "Server is currently unreachable, so live AI search is paused. Start the backend on port 5000 for real-time listing answers.";
+  return "Thanks for reaching out! You can ask me about available listings, prices, buying, selling, or admin approval on Bechedaw.com.";
 }
 
 export default function BechedawAssistant() {
@@ -94,7 +98,7 @@ export default function BechedawAssistant() {
           content:
             data?.reply ||
             data?.message ||
-            "Sorry, I couldn't generate a response.",
+            buildFallbackReply(text),
         },
       ]);
     } catch {
@@ -102,7 +106,7 @@ export default function BechedawAssistant() {
         ...prev,
         {
           role: "assistant",
-          content: buildOfflineReply(text),
+          content: buildFallbackReply(text),
         },
       ]);
     } finally {
@@ -175,7 +179,7 @@ export default function BechedawAssistant() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask about phones, bikes, budget..."
-              className="flex-1 text-sm text-slate-900 bg-white placeholder:text-slate-400 px-3.5 py-2 rounded-full border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="flex-1 text-sm text-slate-900 bg-white placeholder:text-slate-500 px-3.5 py-2 rounded-full border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-600"
             />
             <button
               type="submit"
