@@ -71,7 +71,8 @@ export default function AdminDashboardPage() {
           : DEMO_SELLERS;
 
         const filteredSellers = rawSellers.filter(
-          (s: any) => !sellerDecisions[s._id] && (s.status || "pending") === "pending"
+          (s: any) =>
+            !sellerDecisions[s._id] && (s.status || "pending") === "pending"
         );
         setPendingSellers(filteredSellers);
 
@@ -101,7 +102,8 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     try {
-      const rawUser = localStorage.getItem("bechedaw_user");
+      const rawUser =
+        localStorage.getItem("bechedaw_user") || localStorage.getItem("user");
       if (rawUser) {
         setUser(JSON.parse(rawUser));
       }
@@ -172,6 +174,8 @@ export default function AdminDashboardPage() {
   const handleLogout = () => {
     localStorage.removeItem("bechedaw_token");
     localStorage.removeItem("bechedaw_user");
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
     router.push("/");
   };
 

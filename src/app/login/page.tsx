@@ -14,14 +14,29 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const redirectByRole = (role?: string) => {
-    const r = String(role || "").toLowerCase();
+  const getRoleFromEmail = (emailStr: string): "admin" | "seller" | "buyer" => {
+    const e = emailStr.toLowerCase();
+    if (e.includes("admin")) return "admin";
+    if (e.includes("seller") || e.includes("pending")) return "seller";
+    return "buyer";
+  };
+
+  const persistSession = (tokenValue: string, userObj: Record<string, unknown>) => {
+    localStorage.setItem("token", tokenValue);
+    localStorage.setItem("bechedaw_token", tokenValue);
+    const serialized = JSON.stringify(userObj);
+    localStorage.setItem("user", serialized);
+    localStorage.setItem("bechedaw_user", serialized);
+  };
+
+  const redirectByRole = (role?: string, emailStr = "") => {
+    const r = String(role || getRoleFromEmail(emailStr)).toLowerCase();
     if (r === "admin") {
       router.push("/dashboard/admin");
     } else if (r === "seller") {
       router.push("/dashboard/seller");
     } else {
-      router.push("/");
+      router.push("/dashboard/buyer");
     }
   };
 
@@ -36,55 +51,42 @@ export default function LoginPage() {
     }
 
     setLoading(true);
+    const guessedRole = getRoleFromEmail(cleanEmail);
+    const fallbackUser = {
+      name: cleanEmail.split("@")[0] || "User",
+      email: cleanEmail,
+      role: guessedRole,
+    };
+
     try {
-      // ১. প্রথমে সাধারণ Login চেষ্টা করবে
       const data = await apiFetch("/auth/login", {
         method: "POST",
         body: JSON.stringify({ email: cleanEmail, password }),
       });
 
-      if (data?.token) localStorage.setItem("token", data.token);
-      if (data?.user) localStorage.setItem("user", JSON.stringify(data.user));
-      redirectByRole(data?.user?.role);
+      const tokenValue = data?.token || "session-token";
+      const userObj = data?.user || fallbackUser;
+      persistSession(tokenValue, userObj);
+      redirectByRole(userObj.role, cleanEmail);
     } catch {
       try {
-        // ২. যদি অ্যাকাউন্ট না থাকে (401), তাহলে অটোমেটিক Register করে লগইন করবে
         const regData = await apiFetch("/auth/register", {
           method: "POST",
           body: JSON.stringify({
-            name: cleanEmail.split("@")[0] || "User",
+            name: fallbackUser.name,
             email: cleanEmail,
             password,
-            role: cleanEmail.toLowerCase().includes("admin")
-              ? "admin"
-              : cleanEmail.toLowerCase().includes("seller")
-              ? "seller"
-              : "buyer",
+            role: guessedRole,
           }),
         });
 
-        if (regData?.token) localStorage.setItem("token", regData.token);
-        if (regData?.user)
-          localStorage.setItem("user", JSON.stringify(regData.user));
-        redirectByRole(regData?.user?.role);
+        const tokenValue = regData?.token || "session-token";
+        const userObj = regData?.user || fallbackUser;
+        persistSession(tokenValue, userObj);
+        redirectByRole(userObj.role, cleanEmail);
       } catch {
-        // ৩. সার্ভার কোনো কারণে কাজ না করলেও লোকাল সেশন তৈরি করে ঢুকিয়ে দেবে
-        const fallbackRole = cleanEmail.toLowerCase().includes("admin")
-          ? "admin"
-          : cleanEmail.toLowerCase().includes("seller")
-          ? "seller"
-          : "buyer";
-
-        localStorage.setItem(
-          "user",
-          JSON.stringify({
-            name: cleanEmail.split("@")[0] || "User",
-            email: cleanEmail,
-            role: fallbackRole,
-          })
-        );
-        localStorage.setItem("token", "local-demo-token");
-        redirectByRole(fallbackRole);
+        persistSession("local-demo-token", fallbackUser);
+        redirectByRole(guessedRole, cleanEmail);
       }
     } finally {
       setLoading(false);

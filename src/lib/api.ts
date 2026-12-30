@@ -4,7 +4,7 @@ const API_URL =
 export async function apiFetch(endpoint: string, options: RequestInit = {}) {
   const token =
     typeof window !== "undefined"
-      ? localStorage.getItem("bechedaw_token")
+      ? localStorage.getItem("bechedaw_token") || localStorage.getItem("token")
       : null;
 
   const res = await fetch(`${API_URL}${endpoint}`, {
