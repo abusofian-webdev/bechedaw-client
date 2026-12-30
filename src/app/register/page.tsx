@@ -11,26 +11,41 @@ const DEMO_ACCOUNTS = [
     role: "Admin",
     email: "admin@bechedaw.com",
     pass: "Admin123",
+    userRole: "admin",
+    status: "active",
+    redirect: "/dashboard/admin",
   },
   {
     role: "Approved Seller",
     email: "seller@bechedaw.com",
     pass: "Seller123",
+    userRole: "seller",
+    status: "approved",
+    redirect: "/dashboard/seller",
   },
   {
     role: "Pending Seller",
     email: "pending@bechedaw.com",
     pass: "Seller123",
+    userRole: "seller",
+    status: "pending",
+    redirect: "/dashboard/seller",
   },
   {
     role: "Buyer",
     email: "buyer@bechedaw.com",
     pass: "Buyer123",
+    userRole: "buyer",
+    status: "active",
+    redirect: "/dashboard/buyer",
   },
   {
     role: "Banned User",
     email: "banned@bechedaw.com",
     pass: "Buyer123",
+    userRole: "buyer",
+    status: "banned",
+    redirect: "/dashboard/buyer",
   },
 ];
 
@@ -47,6 +62,7 @@ export default function RegisterPage() {
   const [demoLoading, setDemoLoading] = useState<string | null>(null);
   const [error, setError] = useState("");
 
+  // রেজিস্টার ফর্ম সাবমিট করলে
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -57,6 +73,9 @@ export default function RegisterPage() {
     }
 
     setLoading(true);
+    const targetPath =
+      role === "seller" ? "/dashboard/seller" : "/dashboard/buyer";
+
     try {
       const data = await apiFetch("/auth/register", {
         method: "POST",
@@ -69,57 +88,67 @@ export default function RegisterPage() {
         }),
       });
 
-      if (data?.token) {
-        localStorage.setItem("token", data.token);
-      }
+      if (data?.token) localStorage.setItem("token", data.token);
       if (data?.user) {
         localStorage.setItem("user", JSON.stringify(data.user));
-      }
-
-      if (role === "seller") {
-        router.push("/dashboard/seller");
       } else {
-        router.push("/");
+        localStorage.setItem(
+          "user",
+          JSON.stringify({ name: name.trim(), email: email.trim(), role })
+        );
       }
-    } catch (err: any) {
-      setError(err?.message || "Registration failed. Please try again.");
+      router.push(targetPath);
+    } catch {
+      // সার্ভার অফলাইন থাকলেও লোকাল সেশন সেভ করে নিজ নিজ ড্যাশবোর্ডে নিয়ে যাবে
+      localStorage.setItem(
+        "user",
+        JSON.stringify({ name: name.trim(), email: email.trim(), role })
+      );
+      localStorage.setItem("token", "local-demo-token");
+      router.push(targetPath);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDemoLogin = async (demoEmail: string, demoPass: string) => {
+  // ডানপাশের Demo Account-এ ক্লিক করলে
+  const handleDemoLogin = async (acc: (typeof DEMO_ACCOUNTS)[number]) => {
     setError("");
-    setDemoLoading(demoEmail);
+    setDemoLoading(acc.email);
 
     try {
       const data = await apiFetch("/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email: demoEmail, password: demoPass }),
+        body: JSON.stringify({ email: acc.email, password: acc.pass }),
       });
 
-      if (data?.token) {
-        localStorage.setItem("token", data.token);
-      }
+      if (data?.token) localStorage.setItem("token", data.token);
       if (data?.user) {
         localStorage.setItem("user", JSON.stringify(data.user));
-      }
-
-      const userRole = String(data?.user?.role || "").toLowerCase();
-      if (userRole === "admin") {
-        router.push("/dashboard/admin");
-      } else if (userRole === "seller") {
-        router.push("/dashboard/seller");
       } else {
-        router.push("/");
+        localStorage.setItem(
+          "user",
+          JSON.stringify({
+            name: acc.role,
+            email: acc.email,
+            role: acc.userRole,
+            status: acc.status,
+          })
+        );
       }
+      router.push(acc.redirect);
     } catch {
-      // সার্ভার ডেমো অ্যাকাউন্ট না থাকলে ফর্মে অটো-ফিল করে দেবে
-      setEmail(demoEmail);
-      setPassword(demoPass);
-      setError(
-        `Demo credentials filled (${demoEmail}). Click "Log in" or use your live backend.`
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          name: acc.role,
+          email: acc.email,
+          role: acc.userRole,
+          status: acc.status,
+        })
       );
+      localStorage.setItem("token", "local-demo-token");
+      router.push(acc.redirect);
     } finally {
       setDemoLoading(null);
     }
@@ -297,7 +326,7 @@ export default function RegisterPage() {
                   key={acc.email}
                   type="button"
                   disabled={demoLoading === acc.email}
-                  onClick={() => handleDemoLogin(acc.email, acc.pass)}
+                  onClick={() => handleDemoLogin(acc)}
                   className="w-full text-left rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/90 px-4 py-3 flex items-center justify-between transition group cursor-pointer"
                 >
                   <div>
