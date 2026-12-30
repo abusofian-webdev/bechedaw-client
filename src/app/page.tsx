@@ -7,6 +7,32 @@ export const dynamic = "force-dynamic";
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
+const CATEGORY_IMAGES: Record<string, string> = {
+  books:
+    "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=400&q=80",
+  electronics:
+    "https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=400&q=80",
+  mobiles:
+    "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=400&q=80",
+  fashion:
+    "https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=400&q=80",
+  furniture:
+    "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=400&q=80",
+  "home appliances":
+    "https://images.unsplash.com/photo-1584568694244-14fbdf83bd30?auto=format&fit=crop&w=400&q=80",
+  vehicles:
+    "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=400&q=80",
+};
+
+function getCategoryImage(cat: any) {
+  if (cat?.image) return cat.image;
+  const key = String(cat?.name || "").trim().toLowerCase();
+  return (
+    CATEGORY_IMAGES[key] ||
+    "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=400&q=80"
+  );
+}
+
 function extractList(payload: any, keys: string[]) {
   if (Array.isArray(payload)) return payload;
   if (!payload || typeof payload !== "object") return [];
@@ -215,14 +241,20 @@ export default async function HomePage() {
             <Link
               key={cat._id || cat.id || cat.name}
               href={`/listings?category=${encodeURIComponent(cat._id || cat.id || "")}`}
-              className="bg-[#FFFDF9] border border-[#E6DFD3] hover:border-[#133840] rounded-2xl p-5 text-center shadow-2xs hover:shadow-sm transition flex flex-col items-center gap-2.5"
+              className="group bg-[#FFFDF9] border border-[#E6DFD3] hover:border-[#133840] rounded-2xl overflow-hidden text-center shadow-2xs hover:shadow-md transition flex flex-col"
             >
-              <div className="w-11 h-11 rounded-full bg-[#2B8A82] text-white font-bold text-sm flex items-center justify-center uppercase">
-                {(cat.name || "C").charAt(0)}
+              <div className="w-full h-24 bg-[#F1ECE2] overflow-hidden">
+                <img
+                  src={getCategoryImage(cat)}
+                  alt={cat.name || "Category"}
+                  className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                />
               </div>
-              <span className="text-sm font-semibold text-[#132A30]">
-                {cat.name}
-              </span>
+              <div className="py-3 px-2">
+                <span className="text-sm font-semibold text-[#132A30]">
+                  {cat.name}
+                </span>
+              </div>
             </Link>
           ))}
         </div>
