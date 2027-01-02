@@ -17,6 +17,7 @@ import {
   Loader2,
   Save,
 } from "lucide-react";
+import { apiFetch } from "@/lib/api";
 import { uploadToImgBB } from "@/lib/uploadImage";
 
 function UserDashboardContent() {
@@ -27,6 +28,7 @@ function UserDashboardContent() {
   const [tab, setTab] = useState(initialTab);
   const [user, setUser] = useState<any>({ name: "Buyer", role: "user" });
   const [orders, setOrders] = useState<any[]>([]);
+  const [verifyingPayment, setVerifyingPayment] = useState(false);
 
   // Profile edit states
   const [profileName, setProfileName] = useState("");
@@ -40,7 +42,8 @@ function UserDashboardContent() {
 
   useEffect(() => {
     try {
-      const rawUser = localStorage.getItem("bechedaw_user");
+      const rawUser =
+        localStorage.getItem("bechedaw_user") || localStorage.getItem("user");
       if (rawUser) {
         const parsed = JSON.parse(rawUser);
         setUser(parsed);
@@ -54,6 +57,79 @@ function UserDashboardContent() {
     }
   }, []);
 
+  // Verify Stripe payment on redirect & clear cart
+  useEffect(() => {
+    const paymentStatus = searchParams.get("payment");
+    const sessionId = searchParams.get("session_id");
+
+    if (paymentStatus !== "success" || !sessionId) return;
+
+    let cancelled = false;
+    setVerifyingPayment(true);
+    setTab("orders");
+
+    apiFetch("/orders/verify", {
+      method: "POST",
+      body: JSON.stringify({ sessionId }),
+    })
+      .then((res) => {
+        if (cancelled) return;
+
+        // Clear cart storage after successful payment
+        localStorage.removeItem("cart");
+        localStorage.removeItem("bechedaw_cart");
+        window.dispatchEvent(new Event("storage"));
+
+        const verifiedOrder = res?.order;
+        const paymentInfo = res?.payment;
+
+        if (verifiedOrder) {
+          const normalizedOrder = {
+            _id: verifiedOrder._id || sessionId.slice(-8),
+            listingTitle: verifiedOrder.listingTitle || "Marketplace Order",
+            amount: verifiedOrder.amount || paymentInfo?.amount || 0,
+            paymentStatus: verifiedOrder.paymentStatus || "paid",
+            status: verifiedOrder.status || "confirmed",
+            transactionId:
+              verifiedOrder.transactionId ||
+              paymentInfo?.transactionId ||
+              sessionId,
+            paymentMethod:
+              verifiedOrder.paymentMethod || paymentInfo?.method || "stripe",
+            paidAt:
+              verifiedOrder.paidAt ||
+              paymentInfo?.paidAt ||
+              new Date().toISOString(),
+          };
+
+          setOrders((prev) => {
+            const exists = prev.some(
+              (o) =>
+                o._id === normalizedOrder._id ||
+                o.transactionId === normalizedOrder.transactionId
+            );
+            const next = exists ? prev : [normalizedOrder, ...prev];
+            localStorage.setItem("bechedaw_orders", JSON.stringify(next));
+            return next;
+          });
+        }
+
+        toast.success("Payment verified & cart cleared!");
+        router.replace("/dashboard/user?tab=orders");
+      })
+      .catch((err: any) => {
+        if (cancelled) return;
+        toast.error(err?.message || "Payment verification failed");
+      })
+      .finally(() => {
+        if (!cancelled) setVerifyingPayment(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, router]);
+
   const totalSpent = orders.reduce(
     (sum, o) => sum + Number(o.amount || 0),
     0
@@ -61,7 +137,9 @@ function UserDashboardContent() {
 
   const handleLogout = () => {
     localStorage.removeItem("bechedaw_token");
+    localStorage.removeItem("token");
     localStorage.removeItem("bechedaw_user");
+    localStorage.removeItem("user");
     router.push("/");
   };
 
@@ -98,6 +176,7 @@ function UserDashboardContent() {
       };
       setUser(updatedUser);
       localStorage.setItem("bechedaw_user", JSON.stringify(updatedUser));
+      localStorage.setItem("user", JSON.stringify(updatedUser));
       toast.success("Profile updated successfully!");
     } catch {
       toast.error("Could not save profile");
@@ -176,6 +255,13 @@ function UserDashboardContent() {
 
       {/* Main Content */}
       <div className="lg:col-span-9 space-y-6">
+        {verifyingPayment && (
+          <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-4 flex items-center gap-2.5 text-sm font-medium">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            Verifying your Stripe payment and updating your order...
+          </div>
+        )}
+
         {tab === "overview" && (
           <>
             <h1 className="text-2xl font-bold text-[#132A30]">
@@ -253,6 +339,7 @@ function UserDashboardContent() {
                 <thead>
                   <tr className="border-b border-[#E6DFD3] text-[11px] uppercase text-[#6B7D82]">
                     <th className="px-5 py-3">Order ID</th>
+                    <th className="px-5 py-3">Transaction ID</th>
                     <th className="px-5 py-3">Listing</th>
                     <th className="px-5 py-3">Amount</th>
                     <th className="px-5 py-3">Payment</th>
@@ -263,7 +350,7 @@ function UserDashboardContent() {
                   {orders.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={5}
+                        colSpan={6}
                         className="px-5 py-8 text-center text-[#6B7D82]"
                       >
                         No orders yet. Buy an item to see it here!
@@ -273,7 +360,12 @@ function UserDashboardContent() {
                     orders.map((order) => (
                       <tr key={order._id}>
                         <td className="px-5 py-3.5 text-xs text-[#52656B]">
-                          #{order._id}
+                          #{String(order._id).slice(-8)}
+                        </td>
+                        <td className="px-5 py-3.5 text-xs text-[#52656B] font-mono">
+                          {order.transactionId
+                            ? `${String(order.transactionId).slice(0, 14)}...`
+                            : "—"}
                         </td>
                         <td className="px-5 py-3.5 font-semibold text-[#132A30]">
                           {order.listingTitle}
@@ -282,12 +374,12 @@ function UserDashboardContent() {
                           ৳{Number(order.amount || 0).toLocaleString()}
                         </td>
                         <td className="px-5 py-3.5">
-                          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 capitalize">
                             {order.paymentStatus || "Paid"}
                           </span>
                         </td>
                         <td className="px-5 py-3.5">
-                          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700">
+                          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 capitalize">
                             {order.status || "Confirmed"}
                           </span>
                         </td>
