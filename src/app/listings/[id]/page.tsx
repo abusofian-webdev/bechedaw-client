@@ -16,10 +16,20 @@ import {
 import { apiFetch } from "@/lib/api";
 import { DEMO_LISTINGS } from "@/lib/demo-data";
 
+const OBJECT_ID_REGEX = /^[a-fA-F0-9]{24}$/;
+
+function findDemoListing(id: string) {
+  return (
+    DEMO_LISTINGS.find(
+      (d: any) => d?._id === id || d?.id === id || d?.slug === id
+    ) || DEMO_LISTINGS[2] || DEMO_LISTINGS[0]
+  );
+}
+
 export default function ListingDetailsPage() {
   const params = useParams();
   const router = useRouter();
-  const id = params?.id as string;
+  const id = String(params?.id || "");
 
   const [item, setItem] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -34,25 +44,45 @@ export default function ListingDetailsPage() {
   useEffect(() => {
     if (!id) return;
     setLoading(true);
+
+    // Avoid 500 CastError on demo slugs that aren't MongoDB ObjectIds
+    if (!OBJECT_ID_REGEX.test(id)) {
+      setItem(findDemoListing(id));
+      setLoading(false);
+      return;
+    }
+
     apiFetch(`/listings/${id}`)
       .then((res) => {
-        setItem(res?.listing || res?.data || res);
+        const listing = res?.listing || res?.data || res;
+        if (listing && (listing._id || listing.title)) {
+          setItem(listing);
+        } else {
+          setItem(findDemoListing(id));
+        }
       })
       .catch(() => {
-        const fallback =
-          DEMO_LISTINGS.find((d) => d._id === id) || DEMO_LISTINGS[2];
-        setItem(fallback);
+        setItem(findDemoListing(id));
       })
       .finally(() => setLoading(false));
   }, [id]);
 
   const handleBuyNow = async (e: React.FormEvent) => {
     e.preventDefault();
-    const rawUser = localStorage.getItem("bechedaw_user");
+    const rawUser =
+      localStorage.getItem("bechedaw_user") || localStorage.getItem("user");
     if (!rawUser) {
       toast.error("Please register first to buy this item");
       router.push(
         `/register?redirect=${encodeURIComponent(`/listings/${id}`)}`
+      );
+      return;
+    }
+
+    const listingId = item?._id || item?.id;
+    if (!listingId || !OBJECT_ID_REGEX.test(String(listingId))) {
+      toast.error(
+        "This is a demo listing. Please select a real database listing to checkout."
       );
       return;
     }
@@ -62,7 +92,7 @@ export default function ListingDetailsPage() {
       const res = await apiFetch("/orders/create-checkout-session", {
         method: "POST",
         body: JSON.stringify({
-          listingId: item._id || item.id,
+          listingId,
           shipping,
         }),
       });
@@ -74,7 +104,6 @@ export default function ListingDetailsPage() {
       }
       throw new Error("No Stripe URL returned");
     } catch {
-      // Demo fallback so you can test the full Payment Success -> My Orders flow locally
       const orderId = Math.random().toString(16).slice(2, 9);
       const newOrder = {
         _id: orderId,
@@ -259,7 +288,7 @@ export default function ListingDetailsPage() {
                 type="button"
                 aria-label="Add to wishlist"
                 onClick={() => toast.success("Saved to wishlist")}
-                className="w-11 h-11 rounded-lg border border-[#E6DFD3] bg-white hover:bg-[#F1ECE2] flex items-center justify-center text-[#132A30]"
+                className="w-11 h-11 rounded-lg border border-[#E6DFD3] bg-white hover:bg-[#F1ECE2] flex items-center justify-center text-[#133840]"
               >
                 <Heart className="w-4 h-4" />
               </button>
